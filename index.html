@@ -1,0 +1,1876 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>来财的拼图世界</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  body { background: #0a0a1a; overflow: hidden; font-family: 'Courier New', monospace; }
+  canvas { display: block; image-rendering: pixelated; }
+
+  /* HUD */
+  #hud {
+    position: fixed; top: 8px; left: 8px; color: white;
+    font-size: 11px; text-shadow: 1px 1px 3px #000;
+    pointer-events: none; z-index: 10; line-height: 1.6;
+  }
+  #level-display {
+    position: fixed; top: 8px; left: 50%; transform: translateX(-50%);
+    color: white; font-size: 12px; text-shadow: 1px 1px 3px #000;
+    z-index: 10; pointer-events: none;
+  }
+  #crosshair {
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%);
+    width: 12px; height: 12px; pointer-events: none; z-index: 10;
+  }
+  #crosshair::before, #crosshair::after {
+    content: ''; position: absolute; background: rgba(255,255,255,0.6);
+    box-shadow: 0 0 2px rgba(0,0,0,0.8);
+  }
+  #crosshair::before { width: 1px; height: 12px; left: 5.5px; top: 0; }
+  #crosshair::after { width: 12px; height: 1px; top: 5.5px; left: 0; }
+
+  /* Dig bar */
+  #dig-bar {
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%,20px);
+    width: 44px; height: 5px; background: rgba(0,0,0,0.5);
+    border-radius: 3px; overflow: hidden; display: none; z-index: 15;
+  }
+  #dig-fill { height: 100%; background: #4ade80; width: 0%; transition: width 0.05s; }
+
+  /* Desktop hotbar */
+  #hotbar {
+    position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 3px; background: rgba(0,0,0,0.6);
+    padding: 5px; border-radius: 6px; z-index: 10;
+  }
+  .slot {
+    width: 38px; height: 38px; background: rgba(70,70,70,0.9);
+    border: 2px solid #444; border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; cursor: pointer;
+  }
+  .slot.active { border-color: #fff; box-shadow: 0 0 8px rgba(255,255,255,0.6); }
+
+  /* Instructions */
+  #instructions {
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%);
+    background: rgba(0,0,0,0.92); color: white; padding: 20px;
+    border-radius: 12px; text-align: center; z-index: 100;
+    max-width: 90vw; width: 340px;
+  }
+  #instructions h2 { margin-bottom: 10px; color: #4ade80; font-size: 17px; }
+  #instructions p { margin: 4px 0; font-size: 11px; line-height: 1.5; color: #ccc; }
+  #instructions button {
+    margin-top: 12px; padding: 10px 22px; font-size: 14px;
+    background: #4ade80; border: none; border-radius: 6px;
+    cursor: pointer; font-family: inherit;
+  }
+
+  /* ===== MOBILE CONTROLS ===== */
+  #mobile-controls { display: none; }
+
+  /* Key button base style */
+  .key-btn {
+    background: rgba(30,30,50,0.85);
+    border: 2px solid rgba(120,120,180,0.5);
+    border-radius: 10px;
+    color: white;
+    font-size: 13px;
+    font-family: inherit;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    z-index: 20;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.1);
+    user-select: none;
+  }
+  .key-btn:active, .key-btn.pressed {
+    background: rgba(80,80,140,0.9);
+    border-color: rgba(150,150,220,0.8);
+    transform: scale(0.95);
+  }
+  .key-btn .key-label {
+    font-size: 10px; color: #aaa; margin-top: 1px;
+  }
+  .key-btn .key-icon { font-size: 16px; }
+
+  /* JOYSTICK — left side */
+  #joystick-area {
+    position: fixed; bottom: 40px; left: 30px;
+    width: 140px; height: 140px; z-index: 20;
+    background: rgba(30,30,50,0.6);
+    border: 3px solid rgba(120,120,180,0.5);
+    border-radius: 50%;
+  }
+  #joystick-knob {
+    position: absolute; width: 60px; height: 60px;
+    background: rgba(80,80,160,0.8);
+    border: 2px solid rgba(150,150,255,0.7);
+    border-radius: 50%;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    transition: none;
+  }
+  #joystick-knob.active {
+    background: rgba(100,100,200,0.9);
+  }
+
+  /* ACTION BUTTONS — right bottom, horizontal line */
+  #action-btns {
+    position: fixed; bottom: 134px; right: 12px;
+    display: flex; gap: 12px; z-index: 20;
+  }
+  /* Jump */
+  #btn-jump {
+    width: 54px; height: 54px;
+    background: rgba(60,180,80,0.85);
+    border: 2px solid rgba(100,220,120,0.6);
+    border-radius: 4px;
+  }
+  /* Dig */
+  #btn-dig {
+    width: 54px; height: 54px;
+    background: rgba(180,60,60,0.85);
+    border: 2px solid rgba(220,100,100,0.6);
+    border-radius: 4px;
+    font-size: 20px;
+  }
+  /* Place */
+  #btn-place {
+    width: 54px; height: 54px;
+    background: rgba(60,100,200,0.85);
+    border: 2px solid rgba(100,150,240,0.6);
+    border-radius: 4px;
+    font-size: 20px;
+  }
+  /* Bomb */
+  #btn-bomb {
+    width: 54px; height: 54px;
+    background: rgba(200,60,60,0.85);
+    border: 2px solid rgba(240,100,100,0.6);
+    border-radius: 4px;
+    font-size: 20px;
+  }
+
+  /* SIDE FUNCTION BUTTONS — mid right */
+  #func-btns {
+    position: fixed; right: 80px; top: 50%;
+    transform: translateY(-50%);
+    display: flex; flex-direction: column; gap: 8px; z-index: 20;
+  }
+  .func-btn {
+    width: 50px; height: 50px;
+    background: rgba(30,30,50,0.85);
+    border: 2px solid rgba(120,120,180,0.5);
+    border-radius: 10px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-size: 18px; cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+  }
+  .func-btn:active { background: rgba(80,80,140,0.9); transform: scale(0.93); }
+  .func-btn .key-label { font-size: 9px; color: #aaa; }
+
+  /* SLOT SELECTOR — bottom center */
+  #slot-bar {
+    position: fixed; bottom: 62px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 3px;
+    background: rgba(0,0,0,0.5);
+    padding: 4px; border-radius: 6px; z-index: 20;
+  }
+  .slot-btn {
+    width: 36px; height: 36px;
+    background: rgba(60,60,80,0.9);
+    border: 2px solid #444; border-radius: 5px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; cursor: pointer;
+  }
+  .slot-btn.active {
+    border-color: #fff; box-shadow: 0 0 8px rgba(255,255,255,0.5);
+  }
+
+  /* TOP BAR */
+  #top-btns {
+    position: fixed; top: 8px; right: 8px;
+    display: flex; gap: 6px; z-index: 20;
+  }
+  .top-btn {
+    padding: 6px 10px;
+    background: rgba(30,30,50,0.85);
+    border: 2px solid rgba(120,120,180,0.5);
+    border-radius: 8px;
+    color: white; font-size: 11px; font-family: inherit;
+    cursor: pointer; display: flex; align-items: center; gap: 3px;
+  }
+  .top-btn:active { background: rgba(80,80,140,0.9); }
+
+  /* BUILD MODE PANEL */
+  #build-panel {
+    position: fixed; top: 44px; right: 8px;
+    background: rgba(20,20,40,0.92);
+    border: 2px solid rgba(120,120,180,0.5);
+    border-radius: 10px;
+    padding: 8px; z-index: 20;
+    display: none;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 130px;
+  }
+  #build-panel.open { display: flex; }
+  #build-panel .panel-title {
+    font-size: 10px; color: #888; text-align: center;
+    border-bottom: 1px solid rgba(120,120,180,0.3);
+    padding-bottom: 4px; margin-bottom: 2px;
+  }
+  .build-mode-btn {
+    display: flex; align-items: center; gap: 6px;
+    padding: 6px 8px; border-radius: 6px;
+    background: rgba(50,50,80,0.8);
+    border: 1px solid rgba(100,100,160,0.3);
+    color: #ccc; font-size: 11px; font-family: inherit;
+    cursor: pointer; text-align: left;
+  }
+  .build-mode-btn:hover { background: rgba(70,70,120,0.8); }
+  .build-mode-btn.active {
+    background: rgba(60,100,180,0.6);
+    border-color: rgba(130,160,255,0.7);
+    color: #fff;
+  }
+  .build-mode-btn .mode-icon { font-size: 14px; }
+  .build-mode-btn .mode-label { flex: 1; }
+  .build-mode-btn .mode-key {
+    font-size: 9px; color: #888; background: rgba(0,0,0,0.3);
+    padding: 1px 4px; border-radius: 3px;
+  }
+
+  /* Look drag zone */
+  #look-zone {
+    position: fixed; top: 0; left: 150px; right: 180px;
+    height: 60%; z-index: 15;
+  }
+
+  @media (max-width: 768px), (pointer: coarse) {
+    #mobile-controls { display: block; }
+    #hotbar { display: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div id="hud"><div id="pos">0, 0</div></div>
+<div id="level-display">🌍 关卡 1</div>
+<div id="crosshair"></div>
+<div id="dig-bar"><div id="dig-fill"></div></div>
+<div id="hotbar"></div>
+
+<div id="mobile-controls">
+  <!-- JOYSTICK — left side -->
+  <div id="joystick-area">
+    <div id="joystick-knob"></div>
+  </div>
+
+  <!-- LOOK ZONE -->
+  <div id="look-zone"></div>
+
+  <!-- ACTION BUTTONS — right bottom, horizontal line -->
+  <div id="action-btns">
+    <div class="key-btn" id="btn-jump">
+      <span class="key-icon">⬆</span>
+      <span class="key-label">跳</span>
+    </div>
+    <div class="key-btn" id="btn-dig">
+      <span class="key-icon">⛏</span>
+      <span class="key-label">挖</span>
+    </div>
+    <div class="key-btn" id="btn-place">
+      <span class="key-icon">🧱</span>
+      <span class="key-label">放</span>
+    </div>
+    <div class="key-btn" id="btn-bomb">
+      💣
+    </div>
+  </div>
+
+  <!-- SIDE FUNCTION BUTTONS -->
+  <div id="func-btns">
+    <div class="func-btn" id="btn-house">
+      🏠<span class="key-label">房</span>
+    </div>
+    <div class="func-btn" id="btn-restart">
+      🔄<span class="key-label">重</span>
+    </div>
+    <div class="func-btn" id="btn-mark">
+      🚩
+    </div>
+  </div>
+
+  <!-- SLOT SELECTOR -->
+  <div id="slot-bar"></div>
+</div>
+
+<!-- TOP BUTTONS -->
+<div id="top-btns">
+  <div class="top-btn" id="btn-h-desktop" onclick="createHouse()">🏠 建房</div>
+  <div class="top-btn" id="btn-build-panel" onclick="toggleBuildPanel()">🛠 建造<span id="build-mode-label"> ■</span></div>
+</div>
+
+<!-- BUILD MODE PANEL -->
+<div id="build-panel">
+  <div class="panel-title">🛠 建造模式</div>
+  <button class="build-mode-btn active" data-mode="single" onclick="setBuildMode('single')">
+    <span class="mode-icon">◫</span><span class="mode-label">单块放置</span><span class="mode-key">1</span>
+  </button>
+  <button class="build-mode-btn" data-mode="line-h" onclick="setBuildMode('line-h')">
+    <span class="mode-icon">━</span><span class="mode-label">水平线</span><span class="mode-key">2</span>
+  </button>
+  <button class="build-mode-btn" data-mode="line-v" onclick="setBuildMode('line-v')">
+    <span class="mode-icon">┃</span><span class="mode-label">垂直线</span><span class="mode-key">3</span>
+  </button>
+  <button class="build-mode-btn" data-mode="rect" onclick="setBuildMode('rect')">
+    <span class="mode-icon">▣</span><span class="mode-label">矩形填充</span><span class="mode-key">4</span>
+  </button>
+  <button class="build-mode-btn" data-mode="fill" onclick="setBuildMode('fill')">
+    <span class="mode-icon">⬛</span><span class="mode-label">填充平面</span><span class="mode-key">5</span>
+  </button>
+</div>
+
+<div id="instructions">
+  <h2>🎮 来财的拼图世界</h2>
+  <p><b>← →</b> 移动 | <b>空格</b> 跳跃</p>
+  <p><b>Z</b> 挖矿 | <b>X</b> 放置方块</p>
+  <p><b>1-9</b> 选择方块</p>
+  <p><b>H</b> 建房子 | <b>R</b> 重新生成</p>
+  <p>收集完矿石自动进入下一关</p>
+  <button onclick="startGame()">开始游戏</button>
+  <button id="music-btn" onclick="toggleMusic()" style="margin-left:8px;background:rgba(100,100,180,0.8);">🎵 音乐关</button>
+</div>
+
+<canvas id="c"></canvas>
+<script>
+// ===================== CONSTANTS =====================
+const TILE = 28;
+const WORLD_W = 40;
+// === WEB AUDIO — Long Electronic Music Engine (5-10min loop) ===
+let audioCtx = null;
+let masterGain = null;
+let musicStarted = false;
+let seqInterval = null;
+let step16 = 0;
+let bar16 = 0;
+let musicOn = false;
+
+// 音阶 (频率Hz)
+const N = {
+  C1:32.70, D1:36.71, E1:41.20, F1:43.65, G1:49.00, A1:55.00, B1:61.74,
+  C2:65.41, D2:73.42, E2:82.41, F2:87.31, G2:98.00, A2:110.00, B2:123.47,
+  C3:130.81, D3:146.83, E3:164.81, F3:174.61, G3:196.00, A3:220.00, B3:246.94,
+  C4:261.63, D4:293.66, E4:329.63, F4:349.23, G4:392.00, A4:440.00, B4:493.88,
+  C5:523.25, D5:587.33, E5:659.26, F5:698.46, G5:783.99, A5:880.00, B5:987.77,
+  C6:1046.50, D6:1174.66, E6:1318.51, F6:1396.98, G6:1567.98, A6:1760.00,
+  B6:1975.53, C7:2093.00, D7:2349.32, E7:2637.02, G7:3135.98
+};
+const BPM = 140;  // 欢快电子乐速度
+const STEP_MS = 60000 / BPM / 4; // 16th note ≈ 10.7ms
+
+// 256 bars分8个phase，每phase 32 bars
+// phase 0=intro(1-32) 1=verse1(33-64) 2=prechorus(65-96) 3=chorus(97-128)
+// 4=verse2(129-160) 5=breakdown(161-192) 6=buildup(193-224) 7=finale(225-256)
+// 256 bars @ BPM140 ≈ 7.3分钟
+const PHASE_OF_BAR = b => (b >> 5) & 7;
+
+// ======== 鼓点 ========
+const KICK_SEQ = [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0];
+const SNARE_SEQ = [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0];
+const CLAP_SEQ =  [0,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0];
+
+const DRUM_AMP = { kick:0.6, snare:0.3, clap:0.25 };
+
+// ======== 钢琴和弦进行 (每phase 2bar循环) ========
+const PIANO_CHORDS = [
+  // phase0 intro: C
+  [[N.C4,N.E4,N.G4],[N.C4,N.E4,N.G4]],
+  // phase1 verse1: C-Am-F-G
+  [[N.C4,N.E4,N.G4],[N.A3,N.C4,N.E4],[N.F3,N.A3,N.C4],[N.G3,N.B3,N.D4]],
+  // phase2 prechorus: F-G-Em-Am
+  [[N.F3,N.A3,N.C4],[N.G3,N.B3,N.D4],[N.E3,N.G3,N.B3],[N.A3,N.C4,N.E4]],
+  // phase3 chorus: F-G-C-C
+  [[N.F3,N.A3,N.C4],[N.G3,N.B3,N.D4],[N.C4,N.E4,N.G4],[N.C4,N.E4,N.G4]],
+  // phase4 verse2: C-Am-F-G
+  [[N.C4,N.E4,N.G4],[N.A3,N.C4,N.E4],[N.F3,N.A3,N.C4],[N.G3,N.B3,N.D4]],
+  // phase5 breakdown: C
+  [[N.C3,N.E3,N.G3],[N.C3,N.E3,N.G3]],
+  // phase6 buildup: Am-F-G-Em
+  [[N.A3,N.C4,N.E4],[N.F3,N.A3,N.C4],[N.G3,N.B3,N.D4],[N.E3,N.G3,N.B3]],
+  // phase7 finale: F-G-C-C
+  [[N.F3,N.A3,N.C4],[N.G3,N.B3,N.D4],[N.C4,N.E4,N.G4],[N.C4,N.E4,N.G4]]
+];
+
+// ======== 主旋律 (每phase 16步循环) ========
+const MELODY_PATTERNS = [
+  // phase0 intro: 空或简单音
+  [0,0,0,0, 0,0,0,0, 0,0,0,0, N.C5,0,0,0],
+  // phase1 verse1: 欢快小旋律
+  [N.E5,N.G5,N.A5,0, N.G5,N.E5,N.D5,0, N.C5,N.D5,N.E5,0, N.D5,N.C5,N.B4,0],
+  // phase2 prechorus: 上升冲
+  [N.G5,N.A5,N.B5,0, N.C6,N.B5,N.A5,0, N.G5,N.A5,N.B5,N.C6, N.D6,0,0,0],
+  // phase3 chorus: 满跳跃旋律
+  [N.E6,N.G6,N.A6,N.B6, N.C7,N.B6,N.A6,N.G6, N.E6,N.D6,N.C6,N.D6, N.E6,0,N.E6,0],
+  // phase4 verse2: 同verse1
+  [N.E5,N.G5,N.A5,0, N.G5,N.E5,N.D5,0, N.C5,N.D5,N.E5,0, N.D5,N.C5,N.B4,0],
+  // phase5 breakdown: 稍慢旋律
+  [N.A5,0,N.G5,0, N.F5,0,N.E5,0, N.D5,0,N.C5,0, N.D5,0,0,0],
+  // phase6 buildup: 冲刺
+  [N.C6,N.D6,N.E6,N.F6, N.G6,N.A6,N.B6,N.C7, N.D7,0,N.C7,0, N.B6,0,0,0],
+  // phase7 finale: 史诗欢快满旋律
+  [N.E6,N.G6,N.A6,N.B6, N.C7,N.D7,N.E7,0, N.G7,0,N.E7,0, N.D7,N.C7,N.B6,0]
+];
+
+// ======== seqStep ========
+function makeKick(amp=0.6) {
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(160, audioCtx.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(28, audioCtx.currentTime + 0.20);
+  g.gain.setValueAtTime(amp, audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.25);
+  osc.connect(g); g.connect(masterGain);
+  osc.start(); osc.stop(audioCtx.currentTime + 0.25);
+}
+
+function makeSnare(amp=0.3) {
+  const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.15, audioCtx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const src = audioCtx.createBufferSource();
+  const g = audioCtx.createGain();
+  const flt = audioCtx.createBiquadFilter();
+  flt.type = 'bandpass'; flt.frequency.value = 2500; flt.Q.value = 0.5;
+  src.buffer = buf;
+  g.gain.setValueAtTime(amp, audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.15);
+  src.connect(flt); flt.connect(g); g.connect(masterGain);
+  src.start();
+  // body
+  const osc = audioCtx.createOscillator();
+  const og = audioCtx.createGain();
+  osc.type = 'triangle'; osc.frequency.value = 180;
+  og.gain.setValueAtTime(amp * 0.6, audioCtx.currentTime);
+  og.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.08);
+  osc.connect(og); og.connect(masterGain);
+  osc.start(); osc.stop(audioCtx.currentTime + 0.08);
+}
+
+function makeHihat(open=false, amp=0.08) {
+  const len = open ? 0.30 : 0.04;
+  const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * len, audioCtx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const src = audioCtx.createBufferSource();
+  const g = audioCtx.createGain();
+  const flt = audioCtx.createBiquadFilter();
+  flt.type = 'highpass'; flt.frequency.value = 8000;
+  src.buffer = buf;
+  g.gain.setValueAtTime(amp, audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + len);
+  src.connect(flt); flt.connect(g); g.connect(masterGain);
+  src.start();
+}
+
+function makeClap(amp=0.2) {
+  for (let i = 0; i < 3; i++) {
+    const t = audioCtx.currentTime + i * 0.01;
+    const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.08, audioCtx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let j = 0; j < d.length; j++) d[j] = Math.random() * 2 - 1;
+    const src = audioCtx.createBufferSource();
+    const g = audioCtx.createGain();
+    const flt = audioCtx.createBiquadFilter();
+    flt.type = 'bandpass'; flt.frequency.value = 1200; flt.Q.value = 1.5;
+    src.buffer = buf;
+    g.gain.setValueAtTime(amp * 0.5, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+    src.connect(flt); flt.connect(g); g.connect(masterGain);
+    src.start(t);
+  }
+}
+
+function makeRim(amp=0.15) {
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.type = 'square'; osc.frequency.value = 800;
+  const flt = audioCtx.createBiquadFilter();
+  flt.type = 'bandpass'; flt.frequency.value = 800; flt.Q.value = 2;
+  g.gain.setValueAtTime(amp, audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.05);
+  osc.connect(flt); flt.connect(g); g.connect(masterGain);
+  osc.start(); osc.stop(audioCtx.currentTime + 0.05);
+}
+
+function makeBass(freq, dur, amp=0.22) {
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  const flt = audioCtx.createBiquadFilter();
+  osc.type = 'sawtooth';
+  osc.frequency.value = freq;
+  flt.type = 'lowpass'; flt.frequency.value = 600;
+  g.gain.setValueAtTime(amp, audioCtx.currentTime);
+  g.gain.setValueAtTime(amp, audioCtx.currentTime + dur * 0.75);
+  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+  osc.connect(flt); flt.connect(g); g.connect(masterGain);
+  osc.start(); osc.stop(audioCtx.currentTime + dur);
+}
+
+function makeSubBass(freq, dur, amp=0.15) {
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.type = 'sine';
+  osc.frequency.value = freq / 2;
+  g.gain.setValueAtTime(amp, audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+  osc.connect(g); g.connect(masterGain);
+  osc.start(); osc.stop(audioCtx.currentTime + dur);
+}
+
+function makeLead(freq, dur, amp=0.10) {
+  if (!freq) return;
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.value = freq;
+  // 颤音
+  const lfo = audioCtx.createOscillator();
+  const lfg = audioCtx.createGain();
+  lfo.frequency.value = 5.5;
+  lfg.gain.value = freq * 0.014;
+  lfo.connect(lfg); lfg.connect(osc.frequency);
+  lfo.start(); lfo.stop(audioCtx.currentTime + dur);
+  // filter sweep
+  const flt = audioCtx.createBiquadFilter();
+  flt.type = 'lowpass'; flt.frequency.value = 2000 + freq * 0.5;
+  g.gain.setValueAtTime(amp, audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+  osc.connect(flt); flt.connect(g); g.connect(masterGain);
+  osc.start(); osc.stop(audioCtx.currentTime + dur);
+}
+
+function makePad(freq, dur, amp=0.06) {
+  if (!freq) return;
+  // 堆3个osc形成和弦
+  [1, 1.5, 2].forEach((mult, idx) => {
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = idx === 0 ? 'sawtooth' : 'triangle';
+    osc.frequency.value = freq * mult;
+    const flt = audioCtx.createBiquadFilter();
+    flt.type = 'lowpass'; flt.frequency.value = 1500;
+    g.gain.setValueAtTime(amp / (idx + 1), audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    osc.connect(flt); flt.connect(g); g.connect(masterGain);
+    osc.start(); osc.stop(audioCtx.currentTime + dur);
+  });
+}
+
+function makePluck(freq, dur, amp=0.08) {
+  if (!freq) return;
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.type = 'square';
+  osc.frequency.value = freq;
+  const flt = audioCtx.createBiquadFilter();
+  flt.type = 'lowpass'; flt.frequency.value = freq * 4;
+  g.gain.setValueAtTime(amp, audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur * 0.6);
+  osc.connect(flt); flt.connect(g); g.connect(masterGain);
+  osc.start(); osc.stop(audioCtx.currentTime + dur * 0.6);
+}
+
+// ======== 钢琴音色 ========
+function makePiano(freq, dur, amp=0.18) {
+  if (!freq) return;
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.value = freq;
+  // 钢琴音色：击弦后快速衰减
+  g.gain.setValueAtTime(amp, audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur * 0.8);
+  osc.connect(g); g.connect(masterGain);
+  osc.start(); osc.stop(audioCtx.currentTime + dur * 0.8);
+}
+
+// ======== 主音序步进 ========
+function seqStep() {
+  const s = step16 & 15; // 0-15
+  const phase = PHASE_OF_BAR(bar16);
+  const beatDur = STEP_MS * 4 / 1000; // 一个全音符的时长(秒)
+
+  // --- 鼓 ---
+  if (KICK_SEQ[s]) makeKick(DRUM_AMP.kick);
+  if (SNARE_SEQ[s]) makeSnare(DRUM_AMP.snare);
+  if (CLAP_SEQ[s]) makeClap(DRUM_AMP.clap);
+
+  // --- 钢琴和弦 (每phase 2bar循环) ---
+  const chordProg = PIANO_CHORDS[phase];
+  const chordBeat = ((bar16 & 7) * 2 + (s >> 3)) & 7; // 0-7
+  const chord = chordProg[chordBeat % chordProg.length];
+  // 每步进播放和弦音符
+  if (s === 0 || s === 4 || s === 8 || s === 12) {
+    chord.forEach(note => makePiano(note, beatDur * 1.5, 0.15));
+  }
+
+  // --- 主旋律 ---
+  const melodyPat = MELODY_PATTERNS[phase];
+  if (melodyPat[s]) {
+    const melodyDur = (phase >= 3) ? beatDur * 1.2 : beatDur * 0.8;
+    makePiano(melodyPat[s], melodyDur, phase >= 5 ? 0.20 : 0.14);
+  }
+
+  // --- 步进 & bar计数 ---
+  step16++;
+  if (step16 === 16) {
+    step16 = 0;
+    bar16 = (bar16 + 1) & 255; // 0-255 (256 bars循环)
+  }
+}
+
+function initAudio() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  masterGain = audioCtx.destination;
+}
+
+function startMusic() {
+  if (musicStarted) return;
+  initAudio();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  musicStarted = true;
+  step16 = 0;
+  bar16 = 0;
+  seqInterval = setInterval(seqStep, STEP_MS);
+}
+
+function stopMusic() {
+  if (!musicStarted) return;
+  clearInterval(seqInterval);
+  musicStarted = false;
+  step16 = 0;
+  bar16 = 0;
+}
+
+function toggleMusic() {
+  const btn = document.getElementById('music-btn');
+  if (!musicOn) {
+    musicOn = true;
+    btn.textContent = '🎵 音乐开';
+    btn.style.background = 'rgba(60,140,60,0.8)';
+    startMusic();
+  } else {
+    musicOn = false;
+    btn.textContent = '🎵 音乐关';
+    btn.style.background = 'rgba(100,100,180,0.8)';
+    stopMusic();
+  }
+}
+
+const WORLD_H = 30;
+const GRAVITY = 0.45;
+const JUMP_FORCE = 10;
+const MOVE_SPEED = 3.2;
+const REACH = 5;
+const DIG_TIME = 0.35;
+
+const B = {
+  AIR:0, GRASS:1, DIRT:2, STONE:3, WOOD:4, LEAVES:5,
+  WATER:6, SAND:7, GLASS:8, BEDROCK:9, COAL:10, IRON:11,
+  LADDER:12, BRICK:13, MINE:14, MARKED:15, BOMB:16, EXPLOSION:17
+};
+
+const BLOCK_COLOR = {
+  [B.AIR]:null, [B.GRASS]:'#5d8a3e', [B.DIRT]:'#8B5E3C',
+  [B.STONE]:'#888', [B.WOOD]:'#8B6B4A', [B.LEAVES]:'#3a8a3a',
+  [B.WATER]:'rgba(58,122,237,0.55)', [B.SAND]:'#e8d174',
+  [B.GLASS]:'rgba(200,232,255,0.4)', [B.BEDROCK]:'#333',
+  [B.COAL]:'#444', [B.IRON]:'#b8a07a', [B.LADDER]:'#a0522d',
+  [B.BRICK]:'#c04040', [B.MINE]:'#1a1a1a', [B.MARKED]:'#c03030', [B.BOMB]:'#222', [B.EXPLOSION]:'#ff6600'
+};
+const BLOCK_TOP = {
+  [B.GRASS]:'#6db35e', [B.DIRT]:'#8B5E3C', [B.STONE]:'#999',
+  [B.WOOD]:'#9d7a57', [B.COAL]:'#555', [B.IRON]:'#c9b08a', [B.BRICK]:'#d05050'
+};
+
+// Block pattern draw function — unique pixel texture per block type
+function drawBlockPattern(ctx, sx, sy, b, t) {
+  const S = TILE;
+  switch(b) {
+    case B.GRASS:
+      // green top stripe + dirt bottom
+      ctx.fillStyle = BLOCK_COLOR[B.GRASS];
+      ctx.fillRect(sx, sy, S, S);
+      ctx.fillStyle = '#6db35e';
+      ctx.fillRect(sx, sy, S, 5);
+      // grass blades
+      ctx.fillStyle = '#7fc46e';
+      for(let i=0;i<4;i++) ctx.fillRect(sx+(i+1)*6, sy+2, 2, 3);
+      ctx.fillStyle = 'rgba(0,0,0,0.15)'; ctx.fillRect(sx, sy+S-2, S, 2);
+      break;
+
+    case B.DIRT:
+      ctx.fillStyle = BLOCK_COLOR[B.DIRT]; ctx.fillRect(sx, sy, S, S);
+      ctx.fillStyle = '#7a5030';
+      for(let i=0;i<3;i++) for(let j=0;j<3;j++) ctx.fillRect(sx+4+i*8, sy+4+j*8, 3, 3);
+      ctx.fillStyle = 'rgba(0,0,0,0.15)'; ctx.fillRect(sx, sy+S-2, S, 2);
+      break;
+
+    case B.STONE:
+      ctx.fillStyle = '#888'; ctx.fillRect(sx, sy, S, S);
+      ctx.fillStyle = '#999';
+      ctx.fillRect(sx+2, sy+2, 10, 6); ctx.fillRect(sx+16, sy+10, 8, 5);
+      ctx.fillRect(sx+4, sy+18, 9, 5); ctx.fillRect(sx+18, sy+20, 6, 6);
+      ctx.fillStyle = '#777';
+      ctx.fillRect(sx+14, sy+2, 6, 4); ctx.fillRect(sx+2, sy+12, 7, 4);
+      ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(sx, sy+S-2, S, 2);
+      break;
+
+    case B.WOOD:
+      ctx.fillStyle = BLOCK_COLOR[B.WOOD]; ctx.fillRect(sx, sy, S, S);
+      ctx.fillStyle = '#7a5a3a';
+      ctx.fillRect(sx+4, sy, 3, S); ctx.fillRect(sx+18, sy, 3, S);
+      ctx.fillStyle = '#6a4a2a';
+      ctx.fillRect(sx+8, sy+4, 2, 4); ctx.fillRect(sx+8, sy+14, 2, 4);
+      ctx.fillRect(sx+18, sy+8, 2, 3); ctx.fillRect(sx+18, sy+20, 2, 4);
+      ctx.fillStyle = '#9d7a57';
+      ctx.fillRect(sx+5, sy+8, 2, 3); ctx.fillRect(sx+19, sy+16, 2, 3);
+      ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(sx, sy+S-2, S, 2);
+      break;
+
+    case B.LEAVES:
+      ctx.fillStyle = BLOCK_COLOR[B.LEAVES]; ctx.fillRect(sx, sy, S, S);
+      ctx.fillStyle = '#4a9a4a';
+      for(let i=0;i<5;i++) for(let j=0;j<5;j++) if((i+j)%2) ctx.fillRect(sx+2+i*5, sy+2+j*5, 4, 4);
+      ctx.fillStyle = '#2d7a2d';
+      for(let i=0;i<3;i++) ctx.fillRect(sx+5+i*8, sy+8, 3, 3);
+      ctx.fillStyle = 'rgba(0,0,0,0.1)'; ctx.fillRect(sx, sy+S-2, S, 2);
+      break;
+
+    case B.SAND:
+      ctx.fillStyle = BLOCK_COLOR[B.SAND]; ctx.fillRect(sx, sy, S, S);
+      ctx.fillStyle = '#d9c060';
+      for(let i=0;i<6;i++) ctx.fillRect(sx+2+i*4, sy+(i*3)%S+2, 2, 2);
+      ctx.fillStyle = 'rgba(0,0,0,0.08)'; ctx.fillRect(sx, sy+S-2, S, 2);
+      break;
+
+    case B.GLASS:
+      ctx.fillStyle = 'rgba(200,232,255,0.2)'; ctx.fillRect(sx, sy, S, S);
+      ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1.5;
+      ctx.strokeRect(sx+1.5, sy+1.5, S-3, S-3);
+      ctx.strokeStyle = 'rgba(180,210,255,0.3)'; ctx.lineWidth = 1;
+      ctx.strokeRect(sx+4, sy+4, S-8, S-8);
+      break;
+
+    case B.BEDROCK:
+      ctx.fillStyle = '#333'; ctx.fillRect(sx, sy, S, S);
+      ctx.fillStyle = '#222';
+      for(let i=0;i<4;i++) for(let j=0;j<4;j++) if((i*3+j)%3) ctx.fillRect(sx+2+i*7, sy+2+j*7, 5, 5);
+      ctx.fillStyle = '#444';
+      ctx.fillRect(sx+3, sy+3, 4, 4); ctx.fillRect(sx+18, sy+12, 5, 5);
+      break;
+
+    case B.COAL:
+      ctx.fillStyle = BLOCK_COLOR[B.STONE]; ctx.fillRect(sx, sy, S, S);
+      ctx.fillStyle = '#222';
+      ctx.fillRect(sx+5, sy+5, 6, 6); ctx.fillRect(sx+16, sy+13, 5, 5);
+      ctx.fillRect(sx+8, sy+18, 4, 4); ctx.fillRect(sx+18, sy+5, 4, 4);
+      ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fillRect(sx+6, sy+6, 2, 2); ctx.fillRect(sx+17, sy+14, 2, 2);
+      ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(sx, sy+S-2, S, 2);
+      break;
+
+    case B.IRON:
+      ctx.fillStyle = BLOCK_COLOR[B.STONE]; ctx.fillRect(sx, sy, S, S);
+      ctx.fillStyle = '#c9a060';
+      ctx.fillRect(sx+4, sy+4, 7, 5); ctx.fillRect(sx+15, sy+12, 6, 5);
+      ctx.fillRect(sx+6, sy+18, 5, 4); ctx.fillRect(sx+17, sy+3, 4, 4);
+      ctx.fillStyle = '#e8c870';
+      ctx.fillRect(sx+5, sy+5, 3, 2); ctx.fillRect(sx+16, sy+13, 2, 2);
+      ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(sx, sy+S-2, S, 2);
+      break;
+
+    case B.LADDER:
+      ctx.fillStyle = '#8B5E3C'; ctx.fillRect(sx, sy, S, S);
+      ctx.fillStyle = '#a07040';
+      ctx.fillRect(sx+4, sy+2, 3, S-4); ctx.fillRect(sx+S-7, sy+2, 3, S-4);
+      ctx.fillStyle = '#c08050';
+      ctx.fillRect(sx+4, sy+Math.floor(S/2)-2, S-8, 3);
+      ctx.fillRect(sx+4, sy+6, S-8, 2); ctx.fillRect(sx+4, sy+S-8, S-8, 2);
+      ctx.fillStyle = 'rgba(0,0,0,0.15)'; ctx.fillRect(sx, sy+S-2, S, 2);
+      break;
+
+    case B.BRICK:
+      ctx.fillStyle = BLOCK_COLOR[B.BRICK]; ctx.fillRect(sx, sy, S, S);
+      ctx.fillStyle = '#a03030';
+      // horizontal mortar
+      ctx.fillRect(sx, sy+7, S, 2); ctx.fillRect(sx, sy+16, S, 2);
+      // vertical mortar
+      ctx.fillRect(sx+7, sy, 2, 7); ctx.fillRect(sx+19, sy, 2, 7);
+      ctx.fillRect(sx+13, sy+9, 2, 7); ctx.fillRect(sx+0, sy+9, 2, 7); ctx.fillRect(sx+26, sy+9, 2, 7);
+      ctx.fillRect(sx+7, sy+18, 2, S-18); ctx.fillRect(sx+19, sy+18, 2, S-18);
+      ctx.fillStyle = 'rgba(0,0,0,0.1)'; ctx.fillRect(sx, sy+S-2, S, 2);
+      break;
+
+    case B.MINE:
+      // 地雷隐藏外观：看起来像石头
+      ctx.fillStyle = '#888'; ctx.fillRect(sx, sy, S, S);
+      ctx.fillStyle = '#999';
+      ctx.fillRect(sx+2, sy+2, 10, 6); ctx.fillRect(sx+16, sy+10, 8, 5);
+      ctx.fillRect(sx+4, sy+18, 9, 5); ctx.fillRect(sx+18, sy+20, 6, 6);
+      ctx.fillStyle = '#777';
+      ctx.fillRect(sx+14, sy+2, 6, 4); ctx.fillRect(sx+2, sy+12, 7, 4);
+      ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(sx, sy+S-2, S, 2);
+      break;
+
+    case B.MARKED:
+      // 玩家标记：石头底+红旗
+      ctx.fillStyle = '#888'; ctx.fillRect(sx, sy, S, S);
+      ctx.fillStyle = '#999';
+      ctx.fillRect(sx+2, sy+2, 10, 6); ctx.fillRect(sx+16, sy+10, 8, 5);
+      ctx.fillRect(sx+4, sy+18, 9, 5); ctx.fillRect(sx+18, sy+20, 6, 6);
+      ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(sx, sy+S-2, S, 2);
+      // 红旗
+      ctx.fillStyle = '#cc0000';
+      ctx.fillRect(sx+10, sy+3, 10, 14);
+      ctx.fillStyle = '#ff4444';
+      ctx.fillRect(sx+11, sy+4, 8, 12);
+      // 旗杆
+      ctx.fillStyle = '#666';
+      ctx.fillRect(sx+9, sy+2, 2, 18);
+      break;
+
+    case B.BOMB:
+      // 炸弹：黑色圆形带引线
+      ctx.fillStyle = '#333'; ctx.fillRect(sx, sy, S, S);
+      ctx.fillStyle = '#1a1a1a';
+      ctx.beginPath();
+      ctx.arc(sx+S/2, sy+S/2+2, S/2-4, 0, Math.PI*2);
+      ctx.fill();
+      // 引线
+      ctx.strokeStyle = '#888'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(sx+S/2, sy+4);
+      ctx.lineTo(sx+S/2+4, sy);
+      ctx.stroke();
+      // 火星
+      ctx.fillStyle = '#ff6600';
+      ctx.beginPath();
+      ctx.arc(sx+S/2+4, sy, 3, 0, Math.PI*2);
+      ctx.fill();
+      break;
+
+    case B.EXPLOSION:
+      // 爆炸效果
+      ctx.fillStyle = '#ff6600'; ctx.fillRect(sx, sy, S, S);
+      ctx.fillStyle = '#ffaa00';
+      ctx.fillRect(sx+4, sy+4, S-8, S-8);
+      ctx.fillStyle = '#ffff00';
+      ctx.fillRect(sx+8, sy+8, S-16, S-16);
+      break;
+  }
+}
+
+const HOTBAR = [B.GRASS, B.DIRT, B.STONE, B.WOOD, B.LEAVES, B.SAND, B.GLASS, B.LADDER, B.BRICK];
+const HOTBAR_EMOJI = ['🌿','🟤','🪨','🪵','🌳','🏖️','🪟','🪜','🧱'];
+const BLOCK_NAMES = ['','草地','泥土','石头','木头','树叶','水','沙子','玻璃','基岩','煤矿','铁矿','梯子','砖块'];
+
+const LEVEL_ORES = [
+  [B.COAL, 0.08, 0.12, 8, 15],
+  [B.IRON, 0.05, 0.10, 12, 22],
+];
+
+// ===================== CANVAS =====================
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H;
+function resize() { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
+resize();
+window.addEventListener('resize', resize);
+
+// ===================== WORLD =====================
+let world = [], level = 1, visitedOres = 0, lives = 3, markedCount = 0;
+
+function initWorld() {
+  world = [];
+  for (let x = 0; x < WORLD_W; x++) {
+    world[x] = [];
+    for (let y = 0; y < WORLD_H; y++) world[x][y] = B.AIR;
+  }
+}
+function setBlock(x, y, type) {
+  if (x < 0 || x >= WORLD_W || y < 0 || y >= WORLD_H) return;
+  world[x][y] = type;
+}
+function getBlock(x, y) {
+  if (x < 0 || x >= WORLD_W || y < 0 || y >= WORLD_H) return B.BEDROCK;
+  return world[x][y];
+}
+function isSolid(x, y) {
+  const b = getBlock(x, y);
+  return b !== B.AIR && b !== B.WATER;
+}
+
+function generateLevel() {
+  initWorld();
+  visitedOres = 0;
+  const surfaceY = Math.floor(WORLD_H * 0.45);
+
+  for (let x = 0; x < WORLD_W; x++) {
+    const h = Math.round(surfaceY + Math.sin(x * 0.18) * 3 + Math.sin(x * 0.09 + 1.5) * 2 + Math.sin(x * 0.35 + 0.8) * 1);
+    const surface = Math.max(5, Math.min(WORLD_H - 6, h));
+    for (let y = surface; y < WORLD_H - 2; y++) {
+      world[x][y] = y === surface ? B.GRASS : (y >= surface + 3 ? B.STONE : B.DIRT);
+    }
+  }
+
+  // Water
+  for (let x = 5; x < WORLD_W - 5; x++) {
+    if (Math.sin(x * 0.3 + level * 0.5) > 0.5) {
+      const waterW = Math.floor(3 + Math.sin(x) * 2);
+      for (let dx = 0; dx < waterW; dx++) {
+        const wx = x + dx;
+        if (wx < WORLD_W) {
+          let sy = 0;
+          for (let y = 0; y < WORLD_H; y++) if (world[wx][y] !== B.AIR) { sy = y; break; }
+          if (world[wx][sy] === B.GRASS) {
+            world[wx][sy] = B.SAND;
+            for (let dy = 1; dy < 3; dy++) if (sy + dy < WORLD_H - 2) world[wx][sy + dy] = B.WATER;
+          }
+        }
+      }
+    }
+  }
+
+  // Ores
+  const ores = LEVEL_ORES.slice(0, Math.min(level, LEVEL_ORES.length));
+  for (const [oreType, rMin, rMax, depthMin, depthMax] of ores) {
+    const rarity = rMin + (rMax - rMin) * Math.min(1, (level - 1) / 5);
+    const depth = Math.floor(depthMin + Math.sin(level) * (depthMax - depthMin) * 0.3);
+    for (let x = 0; x < WORLD_W; x++) {
+      for (let y = depth; y < WORLD_H - 3; y++) {
+        if (world[x][y] === B.STONE && Math.random() < rarity) {
+          world[x][y] = oreType;
+          for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+            if (Math.random() < 0.5) {
+              const nx = x+dx, ny = y+dy;
+              if (nx>=0&&nx<WORLD_W&&ny>=0&&ny<WORLD_H&&world[nx][ny]===B.STONE) world[nx][ny]=oreType;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // 地雷生成后立即伪装成石头
+  const mineCount = 3 + level * 2;
+  for (let i = 0; i < mineCount; i++) {
+    const mx = Math.floor(Math.random() * (WORLD_W - 4)) + 2;
+    const my = Math.floor(Math.random() * (WORLD_H * 0.6)) + Math.floor(WORLD_H * 0.2);
+    if (world[mx][my] !== B.AIR && world[mx][my] !== B.WATER) {
+      world[mx][my] = B.MINE;
+    }
+  }
+
+  // Platforms
+  const numPlatforms = 3 + level;
+  for (let i = 0; i < numPlatforms; i++) {
+    const px = Math.floor(Math.random() * (WORLD_W - 6)) + 3;
+    const py = Math.floor(Math.random() * (WORLD_H * 0.5)) + 4;
+    const pw = Math.floor(3 + Math.random() * 4);
+    const blockType = Math.random() > 0.5 ? B.STONE : B.WOOD;
+    for (let dx = 0; dx < pw; dx++) if (px+dx < WORLD_W && py < WORLD_H-1) world[px+dx][py] = blockType;
+  }
+
+  // Bedrock bottom & ceiling & walls
+  for (let x = 0; x < WORLD_W; x++) { world[x][0] = B.BEDROCK; world[x][WORLD_H-1] = B.BEDROCK; }
+  for (let y = 0; y < WORLD_H; y++) { world[0][y] = B.BEDROCK; world[WORLD_W-1][y] = B.BEDROCK; }
+
+  // 生成巡逻通道（横向隧道）
+  const numTunnels = 2 + Math.floor(level / 2);
+  for (let i = 0; i < numTunnels; i++) {
+    const ty = Math.floor(WORLD_H * 0.3) + Math.floor(Math.random() * WORLD_H * 0.4);
+    const tx1 = 2 + Math.floor(Math.random() * (WORLD_W / 3));
+    const tx2 = tx1 + 8 + Math.floor(Math.random() * 15);
+    for (let x = tx1; x < tx2 && x < WORLD_W - 2; x++) {
+      if (world[x][ty] !== B.AIR) {
+        world[x][ty] = B.AIR;
+        if (ty + 1 < WORLD_H - 1 && world[x][ty+1] !== B.AIR) world[x][ty+1] = B.AIR;
+      }
+    }
+  }
+
+  // 生成竖向通道
+  for (let i = 0; i < Math.floor(numTunnels / 2); i++) {
+    const tx = 10 + Math.floor(Math.random() * (WORLD_W - 20));
+    const ty1 = Math.floor(WORLD_H * 0.2);
+    const ty2 = ty1 + 6 + Math.floor(Math.random() * 10);
+    for (let y = ty1; y < ty2 && y < WORLD_H - 2; y++) {
+      if (world[tx][y] !== B.AIR) {
+        world[tx][y] = B.AIR;
+        if (tx + 1 < WORLD_W - 1 && world[tx+1][y] !== B.AIR) world[tx+1][y] = B.AIR;
+      }
+    }
+  }
+
+  // 生成怪物
+  spawnMonsters();
+}
+
+// ===================== MONSTERS =====================
+let monsters = [];
+const MONSTER_COLOR = '#cc44cc';
+const MONSTER_SIZE = 28;
+const MONSTER_SPEED = 1.2;
+const MONSTER_DAMAGE = 1;
+const MONSTER_COOLDOWN = 1500; // 1.5秒伤害间隔
+
+function spawnMonsters() {
+  monsters = [];
+  const count = 2 + Math.floor(level * 1.5);
+  for (let i = 0; i < count; i++) {
+    // 找脚下有固体方块的位置
+    let mx, my, attempts = 0;
+    do {
+      mx = 5 + Math.floor(Math.random() * (WORLD_W - 10));
+      my = Math.floor(WORLD_H * 0.25) + Math.floor(Math.random() * WORLD_H * 0.5);
+      attempts++;
+    } while (getBlock(mx, my + 1) === B.AIR && attempts < 50);
+
+    monsters.push({
+      x: mx * TILE,
+      y: my * TILE,
+      w: MONSTER_SIZE,
+      h: MONSTER_SIZE,
+      vx: (Math.random() > 0.5 ? 1 : -1) * MONSTER_SPEED,
+      vy: 0,
+      facing: Math.random() > 0.5 ? 1 : -1,
+      lastDamage: 0,
+      animFrame: 0
+    });
+  }
+}
+
+function updateMonsters() {
+  const now = Date.now();
+  const GRAVITY_MONSTER = 0.5;
+
+  monsters.forEach(m => {
+    const tileX = Math.floor((m.x + m.w / 2) / TILE);
+    const bottomY = Math.floor((m.y + m.h - 1) / TILE);
+    const below = getBlock(tileX, bottomY + 1);
+
+    // 重力：脚下是空气就往下掉
+    if (below === B.AIR) {
+      m.vy += GRAVITY_MONSTER;
+      m.vy = Math.min(m.vy, 10);
+      m.y += m.vy;
+      // 落到地面
+      const newBottomY = Math.floor((m.y + m.h - 1) / TILE);
+      if (getBlock(tileX, newBottomY + 1) !== B.AIR) {
+        m.y = newBottomY * TILE - m.h + 1;
+        m.vy = 0;
+      }
+      return; // 掉落时不能移动
+    }
+
+    // 脚下的方块不再是空气，重置vy
+    m.vy = 0;
+
+    // 水平巡逻
+    const nx = m.x + m.vx * 1.5;
+    const checkX = m.vx > 0 ? Math.floor((nx + m.w) / TILE) : Math.floor(nx / TILE);
+
+    // 检查前面是否有障碍
+    const checkY1 = Math.floor(m.y / TILE);
+    const checkY2 = Math.floor((m.y + m.h - 1) / TILE);
+    const frontSolid = isSolid(checkX, checkY1) || isSolid(checkX, checkY2);
+
+    // 检查前方是否是悬崖（脚下悬空）
+    const frontBelow = getBlock(checkX, bottomY + 1);
+
+    if (frontSolid || frontBelow === B.AIR) {
+      // 遇到墙或悬崖，转身
+      m.vx = -m.vx;
+      m.facing = -m.facing;
+    } else {
+      m.x = nx;
+    }
+
+    // 动画帧
+    m.animFrame = (m.animFrame + 0.15) % 2;
+
+    // 碰撞检测伤害玩家
+    if (rectsOverlap(m.x, m.y, m.w, m.h, player.x, player.y, player.w, player.h)) {
+      if (now - m.lastDamage > MONSTER_COOLDOWN) {
+        m.lastDamage = now;
+        lives = Math.max(0, lives - MONSTER_DAMAGE);
+        showMessage('👾 碰到了怪物！-' + MONSTER_DAMAGE + '血', '#ff4444');
+        // 击退效果
+        player.vx = -m.facing * 3;
+        player.vy = -2;
+      }
+    }
+  });
+}
+
+function rectsOverlap(x1, y1, w1, h1, x2, y2, w2, h2) {
+  return x1 < x2 + w2 && x1 + w1 > x2 && y1 < y2 + h2 && y1 + h1 > y2;
+}
+
+function drawMonsters(ox, oy) {
+  monsters.forEach(m => {
+    const px = m.x + ox, py = m.y + oy;
+    // 身体（紫色）
+    ctx.fillStyle = MONSTER_COLOR;
+    ctx.fillRect(px + 2, py + 4, m.w - 4, m.h - 6);
+    // 眼睛
+    ctx.fillStyle = '#fff';
+    const eyeOffset = m.facing > 0 ? 4 : -2;
+    ctx.fillRect(px + 6 + eyeOffset, py + 6, 5, 5);
+    ctx.fillRect(px + 14 + eyeOffset, py + 6, 5, 5);
+    ctx.fillStyle = '#000';
+    ctx.fillRect(px + 8 + eyeOffset, py + 8, 3, 3);
+    ctx.fillRect(px + 16 + eyeOffset, py + 8, 3, 3);
+    // 脚（动画）
+    ctx.fillStyle = '#883388';
+    const footY = Math.floor(m.animFrame) === 0 ? 0 : -2;
+    ctx.fillRect(px + 4, py + m.h - 6 + footY, 6, 4);
+    ctx.fillRect(px + m.w - 10, py + m.h - 6 - footY, 6, 4);
+  });
+}
+
+// ===================== CAMERA =====================
+let cam = { x: 0, y: 0 };
+function updateCamera() {
+  const targetX = player.x - W/2 + player.w/2;
+  const targetY = player.y - H/2 + player.h/2;
+  cam.x += (targetX - cam.x) * 0.12;
+  cam.y += (targetY - cam.y) * 0.12;
+  cam.x = Math.max(0, Math.min(WORLD_W * TILE - W, cam.x));
+  cam.y = Math.max(0, Math.min(WORLD_H * TILE - H, cam.y));
+}
+
+// ===================== PLAYER =====================
+let player = {
+  x: WORLD_W/2*TILE, y: 5*TILE,
+  w: TILE-6, h: TILE-2,
+  vx:0, vy:0, onGround:false,
+  facing:1, walking:false,
+  animFrame:0, animTimer:0
+};
+
+function resetPlayer() {
+  const sx = Math.floor(WORLD_W/2);
+  for (let y = 1; y < WORLD_H; y++) {
+    if (isSolid(sx, y)) { player.x = sx*TILE+3; player.y = (y-2)*TILE; break; }
+  }
+  player.vx=0; player.vy=0; player.onGround=false;
+}
+
+// ===================== PHYSICS =====================
+function updatePlayer() {
+  if (!gameStarted) return;
+
+  let move = 0;
+  if (keys['ArrowLeft']||keys['KeyA']) move = -1;
+  if (keys['ArrowRight']||keys['KeyD']) move = 1;
+  if (dpadLeft) move = -1;
+  if (dpadRight) move = 1;
+  // Joystick control (override if active)
+  if (joystickActive && Math.abs(joystickDX) > 0.2) move = joystickDX;
+
+  player.vx = move * MOVE_SPEED;
+  if (move !== 0) { player.facing = Math.sign(move); player.walking = true; }
+  else player.walking = false;
+
+  player.vy += GRAVITY;
+  player.vy = Math.min(player.vy, 12);
+
+  // Joystick jump (up on joystick)
+  if ((keys['Space']||keys['ArrowUp']||keys['KeyW']||dpadUp || (joystickActive && joystickDY < -0.3)) && player.onGround) {
+    player.vy = -JUMP_FORCE; player.onGround = false;
+  }
+
+  player.x += player.vx;
+  resolveX();
+  player.y += player.vy;
+  resolveY();
+
+  if (player.y > WORLD_H * TILE) {
+    player.y = 5*TILE; player.x = WORLD_W/2*TILE; player.vy = 0;
+  }
+
+  if (player.walking) {
+    player.animTimer++;
+    if (player.animTimer > 6) { player.animTimer=0; player.animFrame=(player.animFrame+1)%4; }
+  } else { player.animFrame=0; player.animTimer=0; }
+
+  checkOreCollection();
+}
+
+function resolveX() {
+  const left = Math.floor(player.x/TILE);
+  const right = Math.floor((player.x+player.w)/TILE);
+  const top = Math.floor(player.y/TILE);
+  const bottom = Math.floor((player.y+player.h)/TILE);
+  for (let ty=top; ty<=bottom; ty++) {
+    if (isSolid(left,ty)) { player.x=(left+1)*TILE; player.vx=0; }
+    if (isSolid(right,ty)) { player.x=right*TILE-player.w-1; player.vx=0; }
+  }
+}
+
+function resolveY() {
+  const left = Math.floor(player.x/TILE);
+  const right = Math.floor((player.x+player.w)/TILE);
+  const top = Math.floor(player.y/TILE);
+  const bottom = Math.floor((player.y+player.h)/TILE);
+  player.onGround=false;
+  for (let tx=left; tx<=right; tx++) {
+    if (isSolid(tx,top)) { player.y=(top+1)*TILE; player.vy=0; }
+    if (isSolid(tx,bottom)) { player.y=bottom*TILE-player.h-0.1; if(player.vy>0)player.onGround=true; player.vy=0; }
+  }
+}
+
+// ===================== HUD MESSAGES =====================
+let msgText='', msgColor='#fff', msgTimer=0;
+function showMessage(text, color) { msgText=text; msgColor=color||'#fff'; msgTimer=120; }
+function updateHUD() {} // placeholder for future
+
+// ===================== RENDERING =====================
+function render() {
+  ctx.fillStyle='#0a0a1a'; ctx.fillRect(0,0,W,H);
+
+  const skyGrad = ctx.createLinearGradient(0,0,0,H*0.6);
+  skyGrad.addColorStop(0,'#0a0a1f'); skyGrad.addColorStop(1,'#1a2a3a');
+  ctx.fillStyle=skyGrad; ctx.fillRect(0,0,W,H*0.6);
+
+  ctx.fillStyle='#fff';
+  for (let i=0;i<60;i++) ctx.fillRect((i*137.5)%W,(i*97.3)%(H*0.5),1,1);
+
+  const ox = -cam.x, oy = -cam.y;
+  const sx0 = Math.max(0, Math.floor(cam.x/TILE));
+  const ex0 = Math.min(WORLD_W, Math.ceil((cam.x+W)/TILE)+1);
+  const sy0 = Math.max(0, Math.floor(cam.y/TILE));
+  const ey0 = Math.min(WORLD_H, Math.ceil((cam.y+H)/TILE)+1);
+
+  for (let x=sx0; x<ex0; x++) {
+    for (let y=sy0; y<ey0; y++) {
+      const b=world[x][y];
+      if (b===B.AIR) continue;
+      const sx=x*TILE+ox, sy=y*TILE+oy;
+
+      if (b===B.WATER) {
+        const wave=Math.sin(Date.now()*0.002+x*0.5+y*0.3)*0.5+0.5;
+        ctx.fillStyle=`rgba(58,122,237,${0.4+wave*0.2})`;
+        ctx.fillRect(sx,sy,TILE,TILE);
+        ctx.strokeStyle='rgba(100,180,255,0.3)'; ctx.lineWidth=1;
+        ctx.strokeRect(sx,sy,TILE,TILE);
+        continue;
+      }
+
+      // Draw block with full pixel pattern
+      drawBlockPattern(ctx, sx, sy, b, TILE);
+    }
+  }
+
+  drawPlayer(ox, oy);
+  drawMonsters(ox, oy);
+
+  // Ghost preview for build modes
+  if (ghostTarget) {
+    if (anchorBlock && buildMode !== 'single') {
+      // Draw anchor highlight
+      const ax=anchorBlock.x*TILE+ox, ay=anchorBlock.y*TILE+oy;
+      ctx.strokeStyle='rgba(100,255,100,0.9)'; ctx.lineWidth=2;
+      ctx.strokeRect(ax,ay,TILE,TILE);
+      // Draw preview of all target blocks
+      const targets=getBuildTargets(anchorBlock, ghostTarget);
+      const bt=HOTBAR[selectedSlot];
+      for(const t of targets){
+        if (isSolid(t.x,t.y)) continue;
+        const tx=t.x*TILE+ox, ty=t.y*TILE+oy;
+        ctx.fillStyle=BLOCK_COLOR[bt]+'60';
+        ctx.fillRect(tx,ty,TILE,TILE);
+        ctx.strokeStyle='rgba(255,255,100,0.8)'; ctx.lineWidth=1;
+        ctx.strokeRect(tx+0.5,ty+0.5,TILE-1,TILE-1);
+      }
+    } else if (buildMode==='single') {
+      const gx=ghostTarget.x*TILE+ox, gy=ghostTarget.y*TILE+oy;
+      ctx.strokeStyle='rgba(255,255,100,0.8)'; ctx.lineWidth=1.5;
+      ctx.strokeRect(gx+0.5,gy+0.5,TILE-1,TILE-1);
+    }
+  }
+
+  if (targetBlock) {
+    const tx=targetBlock.x*TILE+ox, ty=targetBlock.y*TILE+oy;
+    ctx.strokeStyle='rgba(255,255,255,0.8)'; ctx.lineWidth=2;
+    ctx.strokeRect(tx,ty,TILE,TILE);
+  }
+
+  // HUD 消息提示
+  if (msgTimer > 0) {
+    const alpha = Math.min(1, msgTimer / 30);
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = '#000c';
+    ctx.fillRect(W/2-160, H*0.35-24, 320, 44);
+    ctx.fillStyle = msgColor;
+    ctx.font = 'bold 18px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(msgText, W/2, H*0.35);
+    ctx.globalAlpha = 1;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    msgTimer--;
+  }
+}
+
+function drawPlayer(ox, oy) {
+  const px=player.x+ox, py=player.y+oy;
+  const pw=player.w+6, ph=player.h+2;
+  ctx.fillStyle='#4a9eff'; ctx.fillRect(px+2,py+2,pw-4,ph-2);
+  ctx.fillStyle='#ffcc99'; ctx.fillRect(px+4,py-8,pw-8,10);
+  ctx.fillStyle='#222';
+  if (player.facing>0) ctx.fillRect(px+pw-10,py-5,3,3);
+  else ctx.fillRect(px+7,py-5,3,3);
+  ctx.fillStyle='#3366aa';
+  if (player.walking) {
+    const lo=[0,3,0,-3][player.animFrame];
+    ctx.fillRect(px+4,py+ph-4+lo,6,6); ctx.fillRect(px+pw-10,py+ph-4-lo,6,6);
+  } else { ctx.fillRect(px+4,py+ph-4,6,6); ctx.fillRect(px+pw-10,py+ph-4,6,6); }
+  ctx.fillStyle='#4a9eff';
+  const ax=player.facing>0?px+pw-4:px-2;
+  ctx.fillRect(ax,py+4,5,10);
+}
+
+// ===================== INTERACTION =====================
+let selectedSlot=0, targetBlock=null, digging=false, digStart=0, digTarget=null;
+let digKeyDown=false, placeKeyDown=false, placeCooldown=0;
+let buildMode='single', anchorBlock=null, ghostTarget=null;
+
+function getTargetBlock() {
+  // 只挖掘人物左右和上方，不挖脚下
+  const ptx=Math.floor(player.x/TILE), pty=Math.floor(player.y/TILE);
+  const pbrx=Math.floor((player.x+player.w-1)/TILE), pbry=Math.floor((player.y+player.h-1)/TILE);
+
+  const checks = [
+    {x: ptx-1, y: pty},    // 左侧
+    {x: pbrx+1, y: pty},   // 右侧
+    {x: ptx, y: pty-1},    // 上方（头顶）
+  ];
+  // 脚下不挖
+  const footY = pbry - 1;
+  for(const c of checks){
+    const b = getBlock(c.x,c.y);
+    if(isSolid(c.x,c.y) && b!==B.BEDROCK && b!==B.AIR && c.y!==footY){
+      return {x:c.x,y:c.y};
+    }
+  }
+  return null;
+}
+
+function tryDig() {
+  targetBlock=getTargetBlock();
+  if (!targetBlock) { digging=false; digStart=0; digTarget=null; return; }
+  const b=getBlock(targetBlock.x,targetBlock.y);
+  if (b===B.AIR||b===B.BEDROCK||b===B.MARKED) { targetBlock=null; digging=false; digStart=0; return; }
+
+  // 地雷爆炸！
+  if (b===B.MINE) {
+    explodeMine(targetBlock.x, targetBlock.y);
+    targetBlock=null; digging=false; digStart=0; digTarget=null;
+    return;
+  }
+
+  digging=true; digStart=performance.now(); digTarget={x:targetBlock.x,y:targetBlock.y};
+}
+
+function explodeMine(mx, my) {
+  // 扣除生命
+  lives = Math.max(0, lives - 1);
+  updateHUD();
+  showMessage(`💥 踩到地雷！剩余生命: ${lives}`, '#ff4444');
+
+  // 地雷周围的方块都被炸掉（3x3范围）
+  for (let dx=-1; dx<=1; dx++) {
+    for (let dy=-1; dy<=1; dy++) {
+      const nx=mx+dx, ny=my+dy;
+      const nb=getBlock(nx,ny);
+      if (nb!==B.AIR && nb!==B.BEDROCK && nb!==B.WATER) {
+        setBlock(nx,ny,B.AIR);
+      }
+    }
+  }
+
+  // 如果生命归零，游戏结束
+  if (lives <= 0) {
+    gameStarted=false;
+    showMessage('💀 游戏结束！按开始游戏重新开始', '#ff0000');
+  }
+}
+
+// 标记地雷（右键 / C键）
+function getMarkTarget() {
+  const ptx=Math.floor(player.x/TILE), pty=Math.floor(player.y/TILE);
+  const pbrx=Math.floor((player.x+player.w-1)/TILE), pbry=Math.floor((player.y+player.h-1)/TILE);
+  if (player.facing>0) return {x:pbrx+1, y:pty};
+  else return {x:ptx-1, y:pty};
+}
+
+function tryMark() {
+  const btarget = getMarkTarget(); // 只标记朝向方向的第一格
+  if (!btarget) return;
+  const b=getBlock(btarget.x,btarget.y);
+  if (b===B.MARKED) {
+    // 已标记就取消
+    setBlock(btarget.x,btarget.y,B.MINE);
+    markedCount = Math.max(0, markedCount-1);
+    updateHUD();
+    showMessage('🚩 已取消标记', '#aaaaaa');
+  } else if (b!==B.AIR && b!==B.BEDROCK) {
+    // 非空气非基岩都可以标记为红旗（扫雷玩法）
+    setBlock(btarget.x,btarget.y,B.MARKED);
+    markedCount++;
+    updateHUD();
+    showMessage('🚩 已标记！', '#ffaa00');
+  }
+}
+
+// 炸弹人放炸弹
+let bombs = [];
+const BOMB_TIMER = 3000; // 3秒后爆炸
+
+function tryBomb() {
+  const target = getMarkTarget();
+  if (!target) return;
+  const b = getBlock(target.x, target.y);
+  if (b === B.BOMB) return; // 已有炸弹不重复放
+  if (b === B.BEDROCK || b === B.AIR) return;
+  // 放炸弹
+  setBlock(target.x, target.y, B.BOMB);
+  bombs.push({ x: target.x, y: target.y, explodeAt: Date.now() + BOMB_TIMER });
+  showMessage('💣 炸弹已放置！', '#ff6600');
+}
+
+function explodeBomb(bomb) {
+  const { x, y } = bomb;
+  // 中心爆炸
+  setBlock(x, y, B.EXPLOSION);
+  // 炸掉周围3x3范围的方块（保留边界和空气）
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dy = -1; dy <= 1; dy++) {
+      const nx = x + dx, ny = y + dy;
+      const nb = getBlock(nx, ny);
+      if (nb !== B.AIR && nb !== B.BEDROCK && nb !== B.BOMB) {
+        setBlock(nx, ny, B.EXPLOSION);
+      }
+    }
+  }
+
+  // 炸死范围内的怪物
+  const killRadius = 2; // 2格范围内
+  monsters = monsters.filter(m => {
+    const mx = Math.floor((m.x + m.w / 2) / TILE);
+    const my = Math.floor((m.y + m.h / 2) / TILE);
+    const dist = Math.abs(mx - x) + Math.abs(my - y);
+    if (dist <= killRadius) {
+      showMessage('👾 炸死了怪物！', '#ff66ff');
+      return false;
+    }
+    return true;
+  });
+
+  showMessage('💥 爆炸！', '#ff6600');
+  // 500ms后清除爆炸效果
+  setTimeout(() => {
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        const nb = getBlock(x + dx, y + dy);
+        if (nb === B.EXPLOSION) setBlock(x + dx, y + dy, B.AIR);
+      }
+    }
+  }, 500);
+}
+
+// ===================== BUILD MODES =====================
+const BUILD_MODES = ['single','line-h','line-v','rect','fill'];
+
+function toggleBuildPanel() {
+  document.getElementById('build-panel').classList.toggle('open');
+}
+function setBuildMode(mode) {
+  buildMode = mode;
+  anchorBlock = null;
+  ghostTarget = null;
+  document.querySelectorAll('.build-mode-btn').forEach(b=>{
+    b.classList.toggle('active', b.dataset.mode===mode);
+  });
+  const icons = {'single':'◫','line-h':'━','line-v':'┃','rect':'▣','fill':'⬛'};
+  document.getElementById('build-mode-label').textContent = ' ' + (icons[mode]||'■');
+  document.getElementById('build-panel').classList.remove('open');
+}
+
+// Returns list of {x,y} blocks to place for current build mode
+function getBuildTargets(anchor, current) {
+  if (!anchor || !current) return [];
+  const bt=HOTBAR[selectedSlot];
+  if (bt===B.WATER) return [];
+  const targets=[];
+  const ax=anchor.x, ay=anchor.y, cx=current.x, cy=current.y;
+  const minX=Math.min(ax,cx), maxX=Math.max(ax,cx);
+  const minY=Math.min(ay,cy), maxY=Math.max(ay,cy);
+  switch(buildMode) {
+    case 'single': targets.push(current); break;
+    case 'line-h':
+      for(let x=minX;x<=maxX;x++) targets.push({x,y:ay});
+      break;
+    case 'line-v':
+      for(let y=minY;y<=maxY;y++) targets.push({x:ax,y});
+      break;
+    case 'rect':
+      for(let x=minX;x<=maxX;x++) for(let y=minY;y<=maxY;y++) targets.push({x,y});
+      break;
+    case 'fill':
+      // Fill: all solid blocks in the rectangle become the selected type
+      for(let x=minX;x<=maxX;x++) for(let y=minY;y<=maxY;y++) targets.push({x,y});
+      break;
+  }
+  return targets;
+}
+
+// Actually place a single block, respecting player collision
+function doPlace(x, y) {
+  if (isSolid(x,y)) return;
+  const ptx=Math.floor(player.x/TILE), pty=Math.floor(player.y/TILE);
+  const pbrx=Math.floor((player.x+player.w-1)/TILE), pbry=Math.floor((player.y+player.h-1)/TILE);
+  if (x>=ptx && x<=pbrx && y>=pty && y<=pbry) return;
+  const bt=HOTBAR[selectedSlot];
+  if (bt!==B.WATER) setBlock(x,y,bt);
+}
+
+function tryPlace() {
+  if (buildMode==='single') {
+    // 放置在人物面向方向的第一格（忽略鼠标目标）
+    const ptx=Math.floor(player.x/TILE), pty=Math.floor(player.y/TILE);
+    const pbrx=Math.floor((player.x+player.w-1)/TILE), pbry=Math.floor((player.y+player.h-1)/TILE);
+    const py=pty; // 同一水平高度
+    let px;
+    if (player.facing>0) {
+      // 面朝右，放右侧第一格
+      px = pbrx+1;
+    } else {
+      // 面朝左，放左侧第一格
+      px = ptx-1;
+    }
+    if (!isSolid(px,py)) {
+      doPlace(px,py);
+    }
+    return;
+  }
+
+  // Multi-block modes: click 1 = set anchor, click 2 = confirm
+  if (anchorBlock) {
+    ghostTarget=target;
+    const targets=getBuildTargets(anchorBlock, target);
+    for(const t of targets) doPlace(t.x, t.y);
+    anchorBlock=null;
+    ghostTarget=null;
+  } else {
+    // Set anchor to the block player is looking at
+    anchorBlock={x:target.x, y:target.y};
+    ghostTarget=target;
+  }
+}
+
+function checkOreCollection() {
+  const pcx=Math.floor((player.x+player.w/2)/TILE);
+  const pcy=Math.floor((player.y+player.h/2)/TILE);
+  for (let dx=-1;dx<=1;dx++) for(let dy=-1;dy<=1;dy++) {
+    const b=getBlock(pcx+dx,pcy+dy);
+    if (b===B.COAL||b===B.IRON) { setBlock(pcx+dx,pcy+dy,B.AIR); visitedOres++; }
+  }
+}
+
+function checkLevelComplete() {
+  let totalOres=0;
+  for (let x=0;x<WORLD_W;x++) for(let y=0;y<WORLD_H;y++) if(world[x][y]===B.COAL||world[x][y]===B.IRON) totalOres++;
+  if (totalOres<=2 && level<5) {
+    level++;
+    lives=Math.min(lives+1, 5); // 过关恢复1点生命，最多5点
+    generateLevel();
+    resetPlayer();
+    showMessage(`🎉 进入第${level}关！生命+1`, '#44ff88');
+  }
+}
+
+// ===================== INPUT =====================
+const keys={};
+let mouseX=0, mouseY=0, pointerLocked=false;
+let dpadUp=false,dpadDown=false,dpadLeft=false,dpadRight=false;
+let isMobileFlag=false;
+let isDigging=false, isPlacing=false;
+let lookTouchId=null, lastLookX=0, lastLookY=0;
+
+function isMobile() { return isMobileFlag; }
+
+document.addEventListener('keydown', e=>{
+  if (!gameStarted) return;
+  if (keys[e.code]) return; // already down, ignore repeat
+  keys[e.code]=true;
+  if (e.code==='KeyZ') { digKeyDown=true; tryDig(); }
+  if (e.code==='KeyX') { placeKeyDown=true; tryPlace(); }
+  if (e.code==='KeyR') { generateLevel(); resetPlayer(); }
+  if (e.code==='KeyH') createHouse();
+  if (e.code==='KeyC') tryMark();
+  if (e.code==='KeyB') tryBomb();
+  if (e.code==='KeyQ') { const i=BUILD_MODES.indexOf(buildMode); setBuildMode(BUILD_MODES[(i-1+5)%5]); }
+  if (e.code==='KeyE') { const i=BUILD_MODES.indexOf(buildMode); setBuildMode(BUILD_MODES[(i+1)%5]); }
+  if (e.code==='Escape') { anchorBlock=null; ghostTarget=null; document.getElementById('build-panel').classList.remove('open'); }
+  if (e.code>='Digit1'&&e.code<='Digit9') {
+    const n=parseInt(e.code.slice(-1))-1;
+    if (n<5) setBuildMode(BUILD_MODES[n]);
+    else selectSlot(n-5);
+  }
+  if (['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();
+});
+document.addEventListener('keyup', e=>{
+  keys[e.code]=false;
+  if (e.code==='KeyZ') { digKeyDown=false; digging=false; digTarget=null; digStart=0; }
+  if (e.code==='KeyX') { placeKeyDown=false; }
+});
+
+document.addEventListener('mousemove', e=>{ mouseX=e.clientX; mouseY=e.clientY; });
+canvas.addEventListener('click', ()=>{ if(gameStarted&&!isMobile()&&!pointerLocked) canvas.requestPointerLock(); });
+canvas.addEventListener('mousedown', e=>{ if(!gameStarted)return; if(e.button===0)tryDig(); if(e.button===2)tryPlace(); });
+canvas.addEventListener('mouseup', e=>{ if(e.button===0){digging=false;digTarget=null;digStart=0;} });
+document.addEventListener('contextmenu', e=>e.preventDefault());
+document.addEventListener('pointerlockchange', ()=>{ pointerLocked=document.pointerLockElement===canvas; });
+
+// ===================== MOBILE SETUP =====================
+let joystickActive = false;
+let joystickId = null;
+let joystickStartX = 0, joystickStartY = 0;
+let joystickDX = 0, joystickDY = 0;
+
+function setupMobileControls() {
+  // Joystick
+  const joystickArea = document.getElementById('joystick-area');
+  const joystickKnob = document.getElementById('joystick-knob');
+
+  joystickArea.addEventListener('touchstart', e => {
+    e.preventDefault();
+    const t = e.changedTouches[0];
+    joystickId = t.identifier;
+    const rect = joystickArea.getBoundingClientRect();
+    joystickStartX = rect.left + rect.width / 2;
+    joystickStartY = rect.top + rect.height / 2;
+    joystickActive = true;
+    joystickKnob.classList.add('active');
+  }, { passive: false });
+
+  joystickArea.addEventListener('touchmove', e => {
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+      if (t.identifier === joystickId) {
+        const dx = t.clientX - joystickStartX;
+        const dy = t.clientY - joystickStartY;
+        const maxDist = 40;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        const clampedDist = Math.min(dist, maxDist);
+        const angle = Math.atan2(dy, dx);
+        joystickDX = Math.cos(angle) * clampedDist / maxDist;
+        joystickDY = Math.sin(angle) * clampedDist / maxDist;
+        // Move knob visually
+        const knobX = Math.cos(angle) * clampedDist;
+        const knobY = Math.sin(angle) * clampedDist;
+        joystickKnob.style.transform = `translate(calc(-50% + ${knobX}px), calc(-50% + ${knobY}px))`;
+      }
+    }
+  }, { passive: false });
+
+  const resetJoystick = () => {
+    joystickActive = false;
+    joystickId = null;
+    joystickDX = 0;
+    joystickDY = 0;
+    joystickKnob.style.transform = 'translate(-50%, -50%)';
+    joystickKnob.classList.remove('active');
+  };
+
+  joystickArea.addEventListener('touchend', e => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === joystickId) resetJoystick();
+    }
+  });
+  joystickArea.addEventListener('touchcancel', resetJoystick);
+
+  // Action buttons — gamepad style
+  bindTouch('btn-jump', ()=>{ dpadUp=true; }, ()=>{ dpadUp=false; });
+  bindTouch('btn-dig', ()=>{ isDigging=true; tryDig(); }, ()=>{ isDigging=false; digging=false; digTarget=null; digStart=0; });
+  bindTouch('btn-place', ()=>{ isPlacing=true; tryPlace(); }, ()=>{ isPlacing=false; });
+  bindTouch('btn-bomb', ()=>tryBomb(), null);
+
+  // Side function buttons
+  bindTouch('btn-house', ()=>createHouse(), null);
+  bindTouch('btn-restart', ()=>{ generateLevel(); resetPlayer(); }, null);
+  bindTouch('btn-mark', ()=>tryMark(), null);
+
+  // Look zone
+  const lookZone=document.getElementById('look-zone');
+  lookZone.addEventListener('touchstart', e=>{ e.preventDefault(); const t=e.changedTouches[0]; lookTouchId=t.identifier; lastLookX=t.clientX; lastLookY=t.clientY; }, {passive:false});
+  lookZone.addEventListener('touchmove', e=>{ e.preventDefault(); for(const t of e.changedTouches){ if(t.identifier===lookTouchId){
+    const dx=t.clientX-lastLookX, dy=t.clientY-lastLookY;
+    cam.x=Math.max(0,Math.min(WORLD_W*TILE-W,cam.x-dx*1.5));
+    cam.y=Math.max(0,Math.min(WORLD_H*TILE-H,cam.y-dy*1.5));
+    if(Math.abs(dx)>Math.abs(dy)) player.facing=dx>0?1:-1;
+    lastLookX=t.clientX; lastLookY=t.clientY;
+  } } }, {passive:false});
+  lookZone.addEventListener('touchend', e=>{ for(const t of e.changedTouches){ if(t.identifier===lookTouchId) lookTouchId=null; } });
+
+  // Mobile slots
+  const slotBar=document.getElementById('slot-bar');
+  slotBar.innerHTML='';
+  for(let i=0;i<9;i++){
+    const btn=document.createElement('div');
+    btn.className='slot-btn'+ (i===selectedSlot?' active':'');
+    btn.textContent=HOTBAR_EMOJI[i];
+    btn.title=BLOCK_NAMES[HOTBAR[i]];
+    btn.addEventListener('touchstart', e=>{ e.preventDefault(); selectSlot(i); }, {passive:false});
+    slotBar.appendChild(btn);
+  }
+
+  // Update slot bar positions based on screen
+  adjustMobileLayout();
+  window.addEventListener('resize', adjustMobileLayout);
+}
+
+function bindTouch(id, onStart, onEnd) {
+  const el=document.getElementById(id);
+  if (!el) return;
+  el.addEventListener('touchstart', e=>{ e.preventDefault(); onStart&&onStart(); }, {passive:false});
+  if (onEnd) el.addEventListener('touchend', e=>{ e.preventDefault(); onEnd(); }, {passive:false});
+  el.addEventListener('touchcancel', e=>{ if(onEnd)onEnd(); });
+  // Mouse fallback for desktop testing
+  el.addEventListener('mousedown', e=>{ if(isMobile())return; onStart&&onStart(); });
+  el.addEventListener('mouseup', e=>{ if(isMobile())return; onEnd&&onEnd(); });
+  el.addEventListener('mouseleave', e=>{ if(isMobile())return; onEnd&&onEnd(); });
+}
+
+function adjustMobileLayout() {
+  // Ensure slot bar is centered at bottom
+  const slotBar=document.getElementById('slot-bar');
+  if (slotBar) {
+    slotBar.style.left='50%';
+    slotBar.style.transform='translateX(-50%)';
+  }
+}
+
+function updateMobileSlots() {
+  document.querySelectorAll('.slot-btn').forEach((s,i)=>{ s.classList.toggle('active',i===selectedSlot); });
+  document.querySelectorAll('.slot').forEach((s,i)=>{ s.classList.toggle('active',i===selectedSlot); });
+}
+
+function selectSlot(i) {
+  selectedSlot=i;
+  updateMobileSlots();
+}
+
+// ===================== HOTBAR (DESKTOP) =====================
+function buildHotbar() {
+  const hb=document.getElementById('hotbar');
+  hb.innerHTML='';
+  for(let i=0;i<9;i++){
+    const slot=document.createElement('div');
+    slot.className='slot'+ (i===selectedSlot?' active':'');
+    slot.textContent=HOTBAR_EMOJI[i];
+    slot.title=BLOCK_NAMES[HOTBAR[i]];
+    slot.onclick=()=>selectSlot(i);
+    hb.appendChild(slot);
+  }
+}
+
+// ===================== HOUSE =====================
+function createHouse() {
+  const px=Math.floor((player.x+player.w/2)/TILE);
+  let gy=Math.floor((player.y+player.h/2)/TILE);
+  while(!isSolid(px,gy)&&gy<WORLD_H-2) gy++;
+  gy--;
+  const hx=px-3, hy=gy, W2=6, HH=4;
+
+  for(let dx=0;dx<W2;dx++) setBlock(hx+dx,hy,B.BRICK);
+  for(let y=1;y<=HH;y++) for(let dx=0;dx<W2;dx++) setBlock(hx+dx,hy+y,B.WOOD);
+  for(let dx=1;dx<W2-1;dx++) for(let y=1;y<=HH-1;y++) setBlock(hx+dx,hy+y,B.AIR);
+  setBlock(hx+1,hy+2,B.GLASS); setBlock(hx+W2-2,hy+2,B.GLASS);
+  setBlock(hx+Math.floor(W2/2),hy+1,B.AIR); setBlock(hx+Math.floor(W2/2),hy+2,B.AIR); setBlock(hx+Math.floor(W2/2),hy+3,B.WOOD);
+  for(let dx=-1;dx<=W2;dx++){ setBlock(hx+dx,hy+HH+1,B.WOOD); setBlock(hx+dx,hy+HH+2,B.WOOD); }
+  setBlock(hx+W2-1,hy+HH,B.STONE); setBlock(hx+W2-1,hy+HH+1,B.STONE);
+  for(let y=1;y<=HH;y++) setBlock(hx+Math.floor(W2/2)+1,hy+y,B.LADDER);
+}
+
+// ===================== GAME LOOP =====================
+let gameStarted=false;
+let lastTime=0;
+
+function loop(time) {
+  const dt=Math.min((time-lastTime)/16.67,3);
+  lastTime=time;
+
+  updatePlayer();
+  updateMonsters();
+  updateCamera();
+
+  // Dig: continuous when key held or mobile button held
+  if ((digKeyDown || isDigging) && !digging) tryDig();
+
+  if (digging&&digTarget) {
+    const hit=getTargetBlock();
+    if (hit&&hit.x===digTarget.x&&hit.y===digTarget.y) {
+      const progress=(performance.now()-digStart)/(DIG_TIME*1000);
+      document.getElementById('dig-bar').style.display='block';
+      document.getElementById('dig-fill').style.width=Math.min(100,progress*100)+'%';
+      if (progress>=1) { setBlock(digTarget.x,digTarget.y,B.AIR); digging=false; digTarget=null; digStart=0; document.getElementById('dig-bar').style.display='none'; }
+    } else if (!digKeyDown && !isDigging) { digging=false; digTarget=null; digStart=0; document.getElementById('dig-bar').style.display='none'; }
+  } else { document.getElementById('dig-bar').style.display='none'; }
+
+  // Place: continuous when key held or mobile button held, with cooldown
+  if ((placeKeyDown || isPlacing) && placeCooldown<=0) { tryPlace(); placeCooldown=8; }
+  if (placeCooldown>0) placeCooldown--;
+
+  // 炸弹计时
+  const now = Date.now();
+  bombs.forEach(b => { if (now >= b.explodeAt) explodeBomb(b); });
+  bombs = bombs.filter(b => now < b.explodeAt);
+
+  render();
+
+  document.getElementById('pos').textContent=`${Math.floor(player.x/TILE)}, ${Math.floor(player.y/TILE)} | ⛏ ${visitedOres} | ❤️ ${lives} | 🚩 ${markedCount}`;
+  document.getElementById('level-display').textContent=`🌍 关卡 ${level}`;
+
+  checkLevelComplete();
+  requestAnimationFrame(loop);
+}
+
+function startGame() {
+  document.getElementById('instructions').style.display='none';
+  gameStarted=true;
+  isMobileFlag=window.matchMedia('(max-width: 768px), (pointer: coarse)').matches;
+  level=1;
+  lives=3; markedCount=0;
+  generateLevel();
+  resetPlayer();
+  if(!isMobileFlag) canvas.requestPointerLock();
+  buildHotbar();
+  setupMobileControls();
+}
+
+initWorld(); generateLevel(); resetPlayer();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
